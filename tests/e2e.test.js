@@ -23,16 +23,16 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('board has 30 tiles', info.tiles === 30);
   ok('keyboard has 28 keys', info.keys === 28, String(info.keys));
   ok('6 nodes rendered', info.nodes === 6);
-  ok('network panel folded by default on desktop', await page.isHidden('#nodes'));
+  ok('network panel folded by default on desktop', await page.isHidden('#term'));
   const centered = await page.evaluate(() => { const g = document.querySelector('.game').getBoundingClientRect(); return Math.abs((g.left + g.right) / 2 - innerWidth / 2) < 30; });
   ok('game centered while the panel is folded', centered);
   const topAligned = await page.evaluate(() => { const l = document.querySelector('.logo img').getBoundingClientRect(), b = document.getElementById('board').getBoundingClientRect(); return Math.abs((l.left + l.right) / 2 - (b.left + b.right) / 2) < 12; });
   ok('logo lined up over the board while folded', topAligned);
   ok('no Hide button while folded', await page.isHidden('#netHide'));
   await page.click('#netToggle');
-  ok('desktop header opens the panel', await page.isVisible('#nodes') && await page.isVisible('#netHide'));
+  ok('desktop header opens the panel', await page.isVisible('#term') && await page.isVisible('#netHide'));
   await page.click('#netHide');
-  ok('Hide button folds the panel', await page.isHidden('#nodes'));
+  ok('Hide button folds the panel', await page.isHidden('#term'));
   await page.click('#netToggle');
   ok('logo image decodes', info.logo > 0, String(info.logo));
 
@@ -132,9 +132,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('network panel folded by default on a phone', (await page.isHidden('#netBody')) && (await page.getAttribute('#netToggle', 'aria-expanded')) === 'false');
   ok('quorum pill still shown when folded', await page.isVisible('#quorum'));
   await page.click('#netToggle');
-  ok('tapping the header opens the panel', await page.isVisible('#nodes'));
+  ok('tapping the header opens the panel', await page.isVisible('#term'));
   await page.reload(); await page.waitForSelector('.tile');
-  ok('panel choice remembered', await page.isVisible('#nodes'));
+  ok('panel choice remembered', await page.isVisible('#term'));
   await page.click('#netToggle');
   await page.screenshot({ path: path.join(OUT, 'shot-dark-phone.png'), fullPage: true });
   ok('no script errors (phone dark)', errs2.length === 0, errs2.join(' || '));

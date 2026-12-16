@@ -230,6 +230,15 @@
   .entry[data-tone="warn"] .e-verdict { color: var(--warn); }
   .entry[data-tone="bad"] .e-verdict { color: var(--bad); }
 
+  .term { margin: 0; padding: 10px 12px; height: 320px; overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term .t-cmd { color: var(--ink); }
+  .term .t-info { color: var(--accent); }
+  .term .t-ok { color: var(--ok); }
+  .term .t-bad { color: var(--bad); }
+  .term .t-warn { color: var(--warn); }
+  .term .t-dim { color: var(--muted); }
+  .term-empty { color: var(--muted); }
+
   @media (prefers-reduced-motion: reduce) {
     .tile, .tile.flip, .row.shake, .node .dot { animation: none !important; }
   }
@@ -292,10 +301,11 @@
       </div>
       <div id="netBody" class="net-body">
       <p class="net-note">Simulated network running inside this page. Each guess goes to three nodes. They sign what they computed, the coordinator keeps the majority answer, and a node that disagrees gets a strike. Two strikes quarantines it and it stops getting work. Every third job also carries a canary with a known answer.</p>
-      <ul id="nodes" class="nodes"></ul>
+      <div id="term" class="term" role="log" aria-label="PeerBelly API calls" tabindex="0"><span class="term-empty">Waiting for an API call. Every call shows here as it happens: real Belly API calls to gapi, and the simulated quorum jobs (marked sim) that the in-page nodes handle. Replay inference demo plays a sample call.</span></div>
       <div class="net-actions">
         <button id="corruptBtn" class="btn" type="button">Corrupt a node</button>
         <button id="resetBtn" class="btn" type="button">Reset network</button>
+        <button id="demoBtn" class="btn" type="button">Replay inference demo</button>
       </div>
       <h3>Audit ledger</h3>
       <ol id="ledger" class="ledger"></ol>
@@ -408,7 +418,7 @@ function makeNodes() {
 NET.nodes = makeNodes();
 
 function renderNodes() {
-  const ul = $('#nodes'); ul.textContent = '';
+  const ul = $('#nodes'); if (!ul) return; ul.textContent = '';
   NET.nodes.forEach(n => {
     const li = el('li', 'node'); li.dataset.status = n.status;
     li.appendChild(el('span', 'dot'));
@@ -465,11 +475,16 @@ function nodeCompute(node, job) {
 }
 function runOn(node, job) {
   node.status = 'working'; renderNodes();
+  const kind = /c$/.test(job.id) ? 'canary' : job.type;
+  termLog('cmd', `$ sim job #${job.id} ${kind} -> ${node.id}`);
   const ms = Math.round(node.base * (1.6 + Math.random() * 1.2));
   return sleep(REDUCED ? 60 : ms).then(() => {
     node.jobs++; node.lastMs = ms;
     const value = nodeCompute(node, job);
-    return { node, value, ms, sig: fnv(`${job.id}|${node.id}|${value}`) };
+    const sig = fnv(`${job.id}|${node.id}|${value}`);
+    termLog('info', `<- ${node.id} · ${kind === 'score' ? String(value) : kind + ' result'} · ${ms} ms · sig ${sig}`);
+    termJson('  reply', { jobId: job.id, nodeId: node.id, type: kind, pattern: kind === 'score' ? String(value) : undefined, ms, sig });
+    return { node, value, ms, sig };
   });
 }
 function strike(node) {
@@ -482,8 +497,10 @@ function strike(node) {
 // The coordinator. Swap this function for a call to the real PeerBelly job API.
 async function dispatch(job) {
   job.id = String(++NET.seq).padStart(4, '0');
+  termLog('dim', `# sim quorum #${job.id}: in-page nodes, not network traffic`);
   const trio = pickNodes([], 3);
   if (trio.length < 3) {
+    termLog('bad', `x only ${trio.length} healthy node(s), scored locally, unsigned`);
     addLog(job, 'bad', null, 'Fewer than 3 healthy nodes. Scored locally, unsigned.');
     setQuorum('Degraded', 'bad'); renderNodes();
     return { value: computeValue(job), degraded: true };
@@ -498,10 +515,12 @@ async function dispatch(job) {
   let win = tally(all), extra = null;
   if (!win) {
     extra = pickNodes(trio, 1)[0];
+    termLog('warn', `! no majority, asking tiebreaker ${extra ? extra.id : '(none left)'}`);
     if (extra) { all.push(await runOn(extra, job)); win = tally(all); }
   }
   [...trio, canaryNode, extra].filter(Boolean).forEach(n => { if (n.status === 'working') n.status = 'idle'; });
   if (!win) {
+    termLog('bad', 'x no majority, scored locally, unsigned');
     addLog(job, 'bad', all.map(r => r.node.id).join(' · '), 'No majority. Scored locally, unsigned.');
     setQuorum('No quorum', 'bad'); renderNodes();
     return { value: computeValue(job), degraded: true };
@@ -513,6 +532,8 @@ async function dispatch(job) {
     if (canary.value === expected) notes.push(`canary ${canary.node.id} pass`);
     else notes.push(`canary ${canary.node.id} FAILED, ${strike(canary.node)}`);
   }
+  notes.forEach(t => termLog(/mismatch|FAILED|quarantined/.test(t) ? 'bad' : 'ok', `${/mismatch|FAILED|quarantined/.test(t) ? 'x' : 'v'} ${t}`));
+  termLog('ok', `v quorum ${win.count}/${all.length} agree · signed ${all.find(r => r.value === win.value).sig}`);
   const flagged = notes.some(t => /mismatch|FAILED/.test(t));
   const quarantined = notes.some(t => /quarantined/.test(t));
   const tone = quarantined ? 'bad' : flagged ? 'warn' : 'ok';
@@ -532,6 +553,7 @@ $('#corruptBtn').addEventListener('click', () => {
   addNote(`demo: ${n.id} now returns tampered results. Watch for it in the next jobs.`, 'warn');
   renderNodes();
 });
+$('#demoBtn').addEventListener('click', termDemo);
 $('#resetBtn').addEventListener('click', () => {
   NET.nodes = makeNodes(); NET.seq = 0;
   $('#ledger').textContent = '';
@@ -584,11 +606,62 @@ async function humanToken(signal) {
   });
 }
 function bellyId() { return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); }
+/* API terminal: a plain log of the Belly API calls this page makes. Paths, status codes and timings only; never tokens or bodies. */
+let termReal = false;
+function termLog(tone, text) {
+  const t = $('#term'); if (!t) return;
+  if (!t.dataset.live) { t.textContent = ''; t.dataset.live = '1'; }
+  const safe = String(text)
+    .replace(/Bearer\s+\S+/gi, 'Bearer [hidden]')
+    .replace(/\b(token|key|secret|authorization|sitekey|idempotency-key)(["'\s:=]+)[^\s,;"']+/gi, '$1$2[hidden]')
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[hidden]');
+  const line = el('span', 't-' + tone, safe + '\n'); t.appendChild(line);
+  while (t.children.length > 120) t.removeChild(t.firstChild);
+  t.scrollTop = t.scrollHeight;
+}
+const TERM_HIDE = /^(token|humantoken|authorization|answer|word|sitekey|requestid|idempotency-key)$/i;
+function termJson(label, obj) {
+  if (obj == null) return;
+  let text;
+  try { text = JSON.stringify(obj, (k, v) => TERM_HIDE.test(k) ? '[hidden]' : v, 2); } catch (e) { return; }
+  termLog('dim', label + ' ' + text);
+}
 async function bellyFetch(path, opts, signal) {
-  const r = await fetch(BELLY_API + path, { ...opts, signal, credentials: 'omit' });
-  const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((body && body.error && body.error.code) || `HTTP ${r.status}`);
+  const method = (opts && opts.method) || 'GET', started = performance.now();
+  termReal = true; termLog('cmd', `$ ${method} ${BELLY_API.replace(/^https?:\/\//, '')}${path}`);
+  if (opts && typeof opts.body === 'string') { try { termJson('  request', JSON.parse(opts.body)); } catch (e) {} }
+  let r;
+  try { r = await fetch(BELLY_API + path, { ...opts, signal, credentials: 'omit' }); }
+  catch (e) { termLog('bad', '✗ no response'); throw e; }
+  const body = await r.json().catch(() => null), ms = Math.round(performance.now() - started);
+  if (!r.ok) {
+    const code = (body && body.error && body.error.code) || `HTTP ${r.status}`;
+    termLog('bad', `✗ ${r.status} ${code} · ${ms} ms`); throw new Error(code);
+  }
+  termLog('ok', `✓ ${r.status} · ${ms} ms${body && body.status ? ' · ' + body.status : ''}`);
+  termJson('  response', body);
   return body;
+}
+async function termDemo() {
+  const btn = $('#demoBtn'); if (btn.disabled) return; btn.disabled = true;
+  const t = $('#term'); t.textContent = ''; t.dataset.live = '1';
+  const L = [
+    ['dim', '# simulated demo, no network request is made'],
+    ['cmd', '$ POST gapi.peerbelly.com/v1/games/sessions'],
+    ['ok', '✓ 201 · 84 ms'],
+    ['cmd', '$ POST gapi.peerbelly.com/v1/inference  (words.react_guess)'],
+    ['info', '→ 202 · job j_demo queued'],
+    ['dim', '  coordinator: routed to a peer with the model loaded'],
+    ['cmd', '$ GET gapi.peerbelly.com/v1/jobs/j_demo'],
+    ['info', '→ 200 · running'],
+    ['cmd', '$ GET gapi.peerbelly.com/v1/jobs/j_demo'],
+    ['ok', '✓ 200 · completed · 31 tokens · 1.4 s'],
+    ['dim', '  output: "Two greens already. Keep going."'],
+    ['dim', '  response ' + JSON.stringify({ jobId: 'j_demo', status: 'completed', result: { output: { reaction: 'Two greens already. Keep going.' } } }, null, 2)],
+  ];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const [tone, text] of L) { termLog(tone, text); if (!reduce) await new Promise(r => setTimeout(r, 600)); }
+  btn.disabled = false;
 }
 // One session at a time, shared by every request (a promise, so parallel asks don't each start one).
 function bellySessionToken(signal) {

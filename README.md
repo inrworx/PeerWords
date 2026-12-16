@@ -46,6 +46,10 @@ The base URL is `https://gapi.peerbelly.com` (the games API on its own server, n
 
 This follows the node enforcement idea in the PeerBelly blueprint: quorum agreement, canary jobs, strikes, and quarantine.
 
+## API terminal
+
+The network panel shows a terminal in place of the node list. It logs every call as it happens: the real Belly Game API calls to `gapi.peerbelly.com` (method, path, status, timing, and the request and response JSON), and the simulated quorum jobs from the in-page nodes, marked `sim`. Tokens, keys, the request ID and the answer word are shown as `[hidden]`. "Replay inference demo" plays a sample call with no network request.
+
 ## What is simulated
 
 The network panel folds away by tapping its title or its Hide button, so the board has the screen; folded, the logo and board line up in one centered column. It starts folded on every screen size, with the game centered, and the page remembers your choice once you open it.
