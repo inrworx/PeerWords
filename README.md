@@ -48,7 +48,7 @@ This follows the node enforcement idea in the PeerBelly blueprint: quorum agreem
 
 ## API terminal
 
-The PeerBelly Terminal panel shows a terminal in place of the node list. It logs every call as it happens: the real Belly Game API calls to `gapi.peerbelly.com` (method, path, status, timing, and the request and response JSON), and the simulated quorum jobs from the in-page nodes, marked `sim`. Tokens, keys, the request ID and the answer word are shown as `[hidden]`. "Reset Terminal" also resets the simulated nodes and clears the terminal.
+The PeerBelly Terminal panel shows a terminal in place of the node list. It logs every call as it happens: the real Belly Game API calls to `gapi.peerbelly.com` (method, path, status, timing, and the request and response JSON), and the simulated quorum jobs from the in-page nodes, marked `sim`. Job and request IDs are shown. Tokens, keys, the session ID and the answer word are shown as `[hidden]`. "Reset Terminal" also resets the simulated nodes and clears the terminal.
 
 ## What is simulated
 

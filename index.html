@@ -601,15 +601,19 @@ const TERM_EMPTY = 'Waiting for an API call. Every call shows here as it happens
 function termLog(tone, text) {
   const t = $('#term'); if (!t) return;
   if (!t.dataset.live) { t.textContent = ''; t.dataset.live = '1'; }
+  // Job and request IDs are shown (they are visible in dev tools anyway); everything else is redacted.
+  const keep = [];
   const safe = String(text)
+    .replace(/"(?:jobId|requestId)":\s*"[^"]*"|\/v1\/jobs\/[A-Za-z0-9_.~%-]+/g, m => { keep.push(m); return `\u0001${keep.length - 1}\u0001`; })
     .replace(/Bearer\s+\S+/gi, 'Bearer [hidden]')
     .replace(/\b(token|key|secret|authorization|sitekey|idempotency-key)(["'\s:=]+)[^\s,;"']+/gi, '$1$2[hidden]')
-    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[hidden]');
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[hidden]')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]);
   const line = el('span', 't-' + tone, safe + '\n'); t.appendChild(line);
   while (t.children.length > 120) t.removeChild(t.firstChild);
   t.scrollTop = t.scrollHeight;
 }
-const TERM_HIDE = /^(token|humantoken|authorization|answer|word|sitekey|requestid|idempotency-key)$/i;
+const TERM_HIDE = /^(token|humantoken|authorization|answer|word|sitekey|idempotency-key)$/i;
 function termJson(label, obj) {
   if (obj == null) return;
   let text;

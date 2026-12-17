@@ -55,6 +55,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   const row0 = await page.evaluate(() => [...document.querySelectorAll('.row')[0].querySelectorAll('.tile')].map(t => t.dataset.state).join(''));
   const expected = await page.evaluate(g => scoreGuess(g, DAILY_ANSWER).join(''), guess);
   ok('row 1 tiles match scoring', row0 === expected, `${guess} -> ${row0} (expected ${expected})`);
+  await page.evaluate(() => {
+    const jid = 'job_' + 'a1'.repeat(20), rid = 'req_' + 'b2'.repeat(20), tok = 'pbgs.' + 'c3'.repeat(20);
+    termLog('cmd', '$ GET gapi.example/v1/jobs/' + jid);
+    termJson('  response', { jobId: jid, requestId: rid, token: tok, sessionId: 'ses_' + 'd4'.repeat(20), answer: 'crane' });
+  });
+  const tt = await page.textContent('#term');
+  ok('terminal shows jobId and requestId, also in the jobs path', tt.includes('"jobId": "job_' + 'a1'.repeat(20) + '"') && tt.includes('"requestId": "req_' + 'b2'.repeat(20) + '"') && tt.includes('/v1/jobs/job_' + 'a1'.repeat(20)));
+  ok('terminal still hides token, session and answer', !tt.includes('c3c3c3') && !tt.includes('d4d4d4') && !tt.includes('crane"'), tt.slice(-300));
   const term1 = await page.textContent('#term');
   ok('no audit ledger on the page', !(await page.$('#ledger')) && !/Audit ledger/.test(await page.textContent('body')));
   ok('terminal logged a signed quorum on the score job', /quorum 3\/3 agree · signed [0-9a-f]{8}/.test(term1), term1.slice(-200));
