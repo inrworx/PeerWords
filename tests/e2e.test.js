@@ -128,7 +128,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('every pattern shown is the honest one despite the liar', guessesStillScored);
   await page.click('#resetBtn');
   ok('reset restores 6 healthy nodes', await page.evaluate(() => NET.nodes.length === 6 && NET.nodes.every(n => n.status !== 'quarantined' && !n.rogue)));
-  ok('reset clears the terminal', (await page.textContent('#term')).trim() === '');
+  ok('reset clears the terminal and shows the waiting message', (await page.textContent('#term')).trim() === 'Waiting for an API call. Every call shows here as it happens.');
   await page.screenshot({ path: path.join(OUT, 'shot-light-network.png'), fullPage: true });
   ok('no script errors (desktop light)', errors.length === 0, errors.join(' || '));
   await ctx.close();

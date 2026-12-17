@@ -303,7 +303,7 @@
       </div>
       <div id="netBody" class="net-body">
       <p class="net-note">Live: Belly's reactions, clues and word story run as real jobs on the PeerBelly Alpha network.</p>
-      <div id="term" class="term" role="log" aria-label="PeerBelly API calls" tabindex="0"><span class="term-empty">Waiting for an API call. Every call shows here as it happens: real Belly API calls to gapi, and the simulated quorum jobs (marked sim) that the in-page nodes handle.</span></div>
+      <div id="term" class="term" role="log" aria-label="PeerBelly API calls" tabindex="0"><span class="term-empty">Waiting for an API call. Every call shows here as it happens.</span></div>
       <div class="net-actions">
         <button id="resetBtn" class="btn" type="button">Reset Terminal</button>
       </div>
@@ -545,7 +545,7 @@ $('#resetBtn').addEventListener('click', () => {
   NET.nodes = makeNodes(); NET.seq = 0;
   addNote('network reset, 6 nodes online', 'ok');
   setQuorum('Quorum idle', ''); renderNodes();
-  const t = $('#term'); if (t) { t.textContent = ''; t.dataset.live = '1'; }
+  const t = $('#term'); if (t) { delete t.dataset.live; t.textContent = ''; t.appendChild(el('span', 'term-empty', TERM_EMPTY)); }
 });
 
 /* ---------- Belly on the PeerBelly network (Game API) ---------- */
@@ -595,6 +595,7 @@ async function humanToken(signal) {
 function bellyId() { return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); }
 /* API terminal: a plain log of the Belly API calls this page makes. Paths, status codes and timings only; never tokens or bodies. */
 let termReal = false;
+const TERM_EMPTY = 'Waiting for an API call. Every call shows here as it happens.';
 function termLog(tone, text) {
   const t = $('#term'); if (!t) return;
   if (!t.dataset.live) { t.textContent = ''; t.dataset.live = '1'; }
