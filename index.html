@@ -672,8 +672,8 @@ async function askBelly(taskType, input, field, { deadlineMs = 8000, maxLen = 14
     let checks = 0;
     const jobPath = `/v1/jobs/${encodeURIComponent(job.jobId)}`;
     while (job.status === 'queued' || job.status === 'running') {
-      // Check on the job once a second until it finishes.
-      await new Promise(r => setTimeout(r, 1000));
+      // Check on the job every 0.6 s until it finishes (faster load for the player).
+      await new Promise(r => setTimeout(r, 600));
       job = await bellyFetch(jobPath, { headers: auth }, ctl.signal, true); checks++;
     }
     if (checks) {
