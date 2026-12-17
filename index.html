@@ -276,7 +276,7 @@
       </div>
       <div id="kb" class="kb" aria-label="Keyboard"></div>
       <div class="actions">
-        <button id="hintBtn" class="btn gold" type="button">Ask Belly for a hint</button>
+        <button id="hintBtn" class="btn gold" type="button">Ask PeerBelly for a hint</button>
         <button id="modeBtn" class="btn" type="button">Practice word</button>
         <button id="resetGameBtn" class="btn" type="button">Reset game</button>
       </div>
@@ -895,7 +895,7 @@ setInterval(() => { if (S && S.status !== 'playing') tickNext(); }, 1000);
 function setButtons() {
   const hb = $('#hintBtn');
   hb.disabled = S.busy || S.status !== 'playing' || !!S.hint;
-  hb.textContent = S.hint ? 'Hint used' : 'Ask Belly for a hint';
+  hb.textContent = S.hint ? 'Hint used' : 'Ask PeerBelly for a hint';
   $('#modeBtn').textContent = S.mode === 'daily' ? 'Practice word' : "Back to today's puzzle";
   $('#modeBtn').disabled = S.busy;
   $('#resetGameBtn').disabled = S.busy;

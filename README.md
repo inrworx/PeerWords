@@ -24,7 +24,7 @@ npm run serve     # http://localhost:8080
 6. Every third job also sends a canary (a job with a known answer) to a spare node. A wrong canary answer is a strike.
 7. Every call and every quorum result is written to the terminal in the network panel.
 
-Hints ("Ask Belly for a hint") go through the same quorum.
+Hints ("Ask PeerBelly for a hint") go through the same quorum.
 
 ## Belly on the PeerBelly network
 
