@@ -906,7 +906,7 @@ function renderHint() {
   if (!S.hint) { b.hidden = true; return; }
   b.hidden = false; b.textContent = '';
   const wrap = el('div');
-  const line = el('div'); line.appendChild(el('b', null, 'Belly says '));
+  const line = el('div'); line.appendChild(el('b', null, 'Word Hint '));
   line.appendChild(document.createTextNode(`slot ${S.hint.pos} is the letter ${S.hint.letter}.`));
   wrap.appendChild(line);
   if (S.hint.clue) wrap.appendChild(el('div', 'clue', S.hint.clue));
