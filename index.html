@@ -80,6 +80,8 @@
   @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .game { max-width: 460px; width: 100%; margin: 0 auto; } }
 
   .game { display: grid; gap: 10px; min-width: 0; }
+  /* Terminal open on a wide screen: the board starts level with the top of the terminal panel, the message line sits under the board. */
+  @media (min-width: 861px) { body:not(.net-folded) .game .board-wrap { order: -1; } }
   .status { margin: 0; min-height: 16px; line-height: 16px; text-align: center; font-weight: 600; }
   .board-wrap { position: relative; }
   .bubble { position: absolute; left: 50%; top: 0; z-index: 5; width: max-content; max-width: min(300px, 92%);
