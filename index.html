@@ -230,14 +230,15 @@
   .entry[data-tone="warn"] .e-verdict { color: var(--warn); }
   .entry[data-tone="bad"] .e-verdict { color: var(--bad); }
 
-  .term { margin: 0; padding: 10px 12px; height: 320px; overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .term .t-cmd { color: var(--ink); }
-  .term .t-info { color: var(--accent); }
-  .term .t-ok { color: var(--ok); }
-  .term .t-bad { color: var(--bad); }
-  .term .t-warn { color: var(--warn); }
-  .term .t-dim { color: var(--muted); }
-  .term-empty { color: var(--muted); }
+  .term { margin: 0; padding: 10px 12px; height: 320px; overflow: auto; background: #000; color: #d7e1ec; border: 1px solid #2a3340; border-radius: 10px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term .t-cmd { color: #e6edf5; }
+  .term .t-info { color: #6cb6ff; }
+  .term .t-ok { color: #4ade80; }
+  .term .t-bad { color: #ff6b6b; }
+  .term .t-warn { color: #ffc21f; }
+  .term .t-dim { color: #8b98a8; }
+  .term-empty { color: #8b98a8; }
+  .term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   @media (prefers-reduced-motion: reduce) {
     .tile, .tile.flip, .row.shake, .node .dot { animation: none !important; }
@@ -301,14 +302,10 @@
       </div>
       <div id="netBody" class="net-body">
       <p class="net-note">Simulated network running inside this page. Each guess goes to three nodes. They sign what they computed, the coordinator keeps the majority answer, and a node that disagrees gets a strike. Two strikes quarantines it and it stops getting work. Every third job also carries a canary with a known answer.</p>
-      <div id="term" class="term" role="log" aria-label="PeerBelly API calls" tabindex="0"><span class="term-empty">Waiting for an API call. Every call shows here as it happens: real Belly API calls to gapi, and the simulated quorum jobs (marked sim) that the in-page nodes handle. Replay inference demo plays a sample call.</span></div>
+      <div id="term" class="term" role="log" aria-label="PeerBelly API calls" tabindex="0"><span class="term-empty">Waiting for an API call. Every call shows here as it happens: real Belly API calls to gapi, and the simulated quorum jobs (marked sim) that the in-page nodes handle.</span></div>
       <div class="net-actions">
-        <button id="corruptBtn" class="btn" type="button">Corrupt a node</button>
         <button id="resetBtn" class="btn" type="button">Reset network</button>
-        <button id="demoBtn" class="btn" type="button">Replay inference demo</button>
       </div>
-      <h3>Audit ledger</h3>
-      <ol id="ledger" class="ledger"></ol>
       </div>
     </aside>
   </main>
@@ -440,8 +437,6 @@ function renderNodes() {
     li.appendChild(meta);
     ul.appendChild(li);
   });
-  const healthy = NET.nodes.filter(n => n.status !== 'quarantined');
-  $('#corruptBtn').disabled = !healthy.some(n => !n.rogue);
 }
 
 function setQuorum(text, tone) { const q = $('#quorum'); q.textContent = text; q.dataset.tone = tone || ''; }
@@ -455,14 +450,14 @@ function addLog(job, tone, nodes, verdict, sig) {
   li.appendChild(head);
   if (nodes) li.appendChild(el('div', 'e-body', nodes));
   li.appendChild(el('div', 'e-verdict', verdict));
-  const ul = $('#ledger');
+  const ul = $('#ledger'); if (!ul) return;   // the ledger panel is not shown; the terminal carries the log
   ul.insertBefore(li, ul.firstChild);
   while (ul.children.length > 40) ul.removeChild(ul.lastChild);
 }
 function addNote(text, tone) {
   const li = el('li', 'entry'); li.dataset.tone = tone || '';
   li.appendChild(el('div', 'e-verdict', text));
-  const ul = $('#ledger'); ul.insertBefore(li, ul.firstChild);
+  const ul = $('#ledger'); if (ul) ul.insertBefore(li, ul.firstChild);
 }
 
 function pickNodes(exclude, n) {
@@ -545,20 +540,11 @@ async function dispatch(job) {
   return { value: win.value, agree: win.count, total: all.length };
 }
 
-$('#corruptBtn').addEventListener('click', () => {
-  const pool = NET.nodes.filter(n => n.status !== 'quarantined' && !n.rogue);
-  if (!pool.length) return;
-  const n = pool[Math.floor(Math.random() * pool.length)];
-  n.rogue = true;
-  addNote(`demo: ${n.id} now returns tampered results. Watch for it in the next jobs.`, 'warn');
-  renderNodes();
-});
-$('#demoBtn').addEventListener('click', termDemo);
 $('#resetBtn').addEventListener('click', () => {
   NET.nodes = makeNodes(); NET.seq = 0;
-  $('#ledger').textContent = '';
   addNote('network reset, 6 nodes online', 'ok');
   setQuorum('Quorum idle', ''); renderNodes();
+  const t = $('#term'); if (t) { t.textContent = ''; t.dataset.live = '1'; }
 });
 
 /* ---------- Belly on the PeerBelly network (Game API) ---------- */
@@ -641,27 +627,6 @@ async function bellyFetch(path, opts, signal) {
   termLog('ok', `✓ ${r.status} · ${ms} ms${body && body.status ? ' · ' + body.status : ''}`);
   termJson('  response', body);
   return body;
-}
-async function termDemo() {
-  const btn = $('#demoBtn'); if (btn.disabled) return; btn.disabled = true;
-  const t = $('#term'); t.textContent = ''; t.dataset.live = '1';
-  const L = [
-    ['dim', '# simulated demo, no network request is made'],
-    ['cmd', '$ POST gapi.peerbelly.com/v1/games/sessions'],
-    ['ok', '✓ 201 · 84 ms'],
-    ['cmd', '$ POST gapi.peerbelly.com/v1/inference  (words.react_guess)'],
-    ['info', '→ 202 · job j_demo queued'],
-    ['dim', '  coordinator: routed to a peer with the model loaded'],
-    ['cmd', '$ GET gapi.peerbelly.com/v1/jobs/j_demo'],
-    ['info', '→ 200 · running'],
-    ['cmd', '$ GET gapi.peerbelly.com/v1/jobs/j_demo'],
-    ['ok', '✓ 200 · completed · 31 tokens · 1.4 s'],
-    ['dim', '  output: "Two greens already. Keep going."'],
-    ['dim', '  response ' + JSON.stringify({ jobId: 'j_demo', status: 'completed', result: { output: { reaction: 'Two greens already. Keep going.' } } }, null, 2)],
-  ];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const [tone, text] of L) { termLog(tone, text); if (!reduce) await new Promise(r => setTimeout(r, 600)); }
-  btn.disabled = false;
 }
 // One session at a time, shared by every request (a promise, so parallel asks don't each start one).
 function bellySessionToken(signal) {
