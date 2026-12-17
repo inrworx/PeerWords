@@ -624,10 +624,12 @@ function termJson(label, obj) {
   try { text = JSON.stringify(obj, (k, v) => TERM_HIDE.test(k) ? '[hidden]' : v, 2); } catch (e) { return; }
   termLog('dim', label + ' ' + text);
 }
-async function bellyFetch(path, opts, signal) {
+// quiet: skip the success logging (used for the in-between status checks of a job; errors are always logged).
+async function bellyFetch(path, opts, signal, quiet) {
   const method = (opts && opts.method) || 'GET', started = performance.now();
-  termReal = true; termLog('cmd', `$ ${method} ${BELLY_API.replace(/^https?:\/\//, '')}${path}`);
-  if (opts && typeof opts.body === 'string') { try { termJson('  request', JSON.parse(opts.body)); } catch (e) {} }
+  termReal = true;
+  if (!quiet) termLog('cmd', `$ ${method} ${BELLY_API.replace(/^https?:\/\//, '')}${path}`);
+  if (!quiet && opts && typeof opts.body === 'string') { try { termJson('  request', JSON.parse(opts.body)); } catch (e) {} }
   let r;
   try { r = await fetch(BELLY_API + path, { ...opts, signal, credentials: 'omit' }); }
   catch (e) { termLog('bad', '✗ no response'); throw e; }
@@ -636,8 +638,11 @@ async function bellyFetch(path, opts, signal) {
     const code = (body && body.error && body.error.code) || `HTTP ${r.status}`;
     termLog('bad', `✗ ${r.status} ${code} · ${ms} ms`); throw new Error(code);
   }
-  termLog('ok', `✓ ${r.status} · ${ms} ms${body && body.status ? ' · ' + body.status : ''}`);
-  termJson('  response', body);
+  bellyFetch.last = { status: r.status, ms };
+  if (!quiet) {
+    termLog('ok', `✓ ${r.status} · ${ms} ms${body && body.status ? ' · ' + body.status : ''}`);
+    termJson('  response', body);
+  }
   return body;
 }
 // One session at a time, shared by every request (a promise, so parallel asks don't each start one).
@@ -662,9 +667,18 @@ async function askBelly(taskType, input, field, { deadlineMs = 8000, maxLen = 14
       body: JSON.stringify({ gameId: 'peerwords', taskType, sessionId: ses.sessionId,
         requestId: key, input, constraints: { deadlineMs } })
     }, ctl.signal);
+    // The job runs asynchronously, so the page checks on it until it finishes. The terminal shows that as one
+    // call: the in-between "running" checks are not logged, only the finished job (with how many checks it took).
+    let checks = 0;
+    const jobPath = `/v1/jobs/${encodeURIComponent(job.jobId)}`;
     while (job.status === 'queued' || job.status === 'running') {
       await new Promise(r => setTimeout(r, 600));
-      job = await bellyFetch(`/v1/jobs/${encodeURIComponent(job.jobId)}`, { headers: auth }, ctl.signal);
+      job = await bellyFetch(jobPath, { headers: auth }, ctl.signal, true); checks++;
+    }
+    if (checks) {
+      termLog('cmd', `$ GET ${BELLY_API.replace(/^https?:\/\//, '')}${jobPath}`);
+      termLog('ok', `✓ ${bellyFetch.last.status} · ${bellyFetch.last.ms} ms · ${job.status} · after ${checks} status check${checks === 1 ? '' : 's'}`);
+      termJson('  response', job);
     }
     const text = job.status === 'completed' && job.result && job.result.output && job.result.output[field];
     return typeof text === 'string' && text.trim() ? text.trim().slice(0, maxLen) : null;
