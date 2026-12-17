@@ -23,7 +23,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('board has 30 tiles', info.tiles === 30);
   ok('keyboard has 28 keys', info.keys === 28, String(info.keys));
   ok('terminal is black', await page.$eval('#term', e => getComputedStyle(e).backgroundColor) === 'rgb(0, 0, 0)');
-  ok('only Reset network is left under the terminal', !(await page.$('#corruptBtn')) && !(await page.$('#demoBtn')) && !!(await page.$('#resetBtn')));
+  ok('only Reset Terminal is left under the terminal', !(await page.$('#corruptBtn')) && !(await page.$('#demoBtn')) && !!(await page.$('#resetBtn')));
   ok('network panel folded by default on desktop', await page.isHidden('#term'));
   const centered = await page.evaluate(() => { const g = document.querySelector('.game').getBoundingClientRect(); return Math.abs((g.left + g.right) / 2 - innerWidth / 2) < 30; });
   ok('game centered while the panel is folded', centered);
