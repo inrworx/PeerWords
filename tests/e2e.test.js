@@ -276,7 +276,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
     ok('story asked for once the round ends', !!story && story.input.answer === ans && story.input.solved === true && story.input.guesses === 3, JSON.stringify(story && story.input));
     ok('no reaction for the winning guess', seen.jobs.filter(j => j.taskType === 'words.react_guess').length === 2);
     ok('story shown in the bubble once the round ends', (await pg.textContent('#bubbleText')).includes('fun fact'));
-    ok('story bubble is headed Belly Fun Fact:', (await pg.textContent('#bubbleLabel')) === 'Belly Fun Fact:');
+    ok('story bubble is headed Fun Fact', (await pg.textContent('#bubbleLabel')) === 'Fun Fact');
     await pg.screenshot({ path: path.join(OUT, 'shot-story.png'), fullPage: true });
     const before = seen.jobs.length;
     await pg.reload(); await pg.waitForSelector('.tile');
