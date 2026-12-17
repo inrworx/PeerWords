@@ -72,6 +72,8 @@
   .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 20px; }
   .logo { margin: 0; line-height: 0; }
   .logo img { display: block; width: min(100%, 300px); height: auto; }
+  /* Terminal open on a wide screen: the daily chip stays on the right, above the terminal panel. */
+  @media (min-width: 861px) { body:not(.net-folded) .top { flex-wrap: nowrap; } body:not(.net-folded) .top > div { flex: 1 1 auto; min-width: 0; } body:not(.net-folded) .chip { flex: none; margin-left: auto; } }
   .tag { margin: 10px 0 0; color: var(--muted); max-width: 46ch; line-height: 1.4; font-weight: 700; }
   .chip { font: 500 12px/1 var(--mono); padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); white-space: nowrap; }
 
