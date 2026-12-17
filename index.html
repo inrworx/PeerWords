@@ -672,7 +672,8 @@ async function askBelly(taskType, input, field, { deadlineMs = 8000, maxLen = 14
     let checks = 0;
     const jobPath = `/v1/jobs/${encodeURIComponent(job.jobId)}`;
     while (job.status === 'queued' || job.status === 'running') {
-      await new Promise(r => setTimeout(r, 600));
+      // Jobs usually finish in about 2 s, so the first check waits for that; later checks are closer together.
+      await new Promise(r => setTimeout(r, checks === 0 ? 2200 : 800));
       job = await bellyFetch(jobPath, { headers: auth }, ctl.signal, true); checks++;
     }
     if (checks) {
