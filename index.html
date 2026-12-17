@@ -802,7 +802,7 @@ let bubbleTimer = 0;
 function showBubble(text, { row = null, story = false, muted = false } = {}) {
   const b = $('#bubble');
   clearTimeout(bubbleTimer);
-  $('#bubbleLabel').textContent = story ? 'Belly Fun Fact:' : 'Belly';
+  $('#bubbleLabel').textContent = story ? 'Fun Fact' : 'Belly';
   $('#bubbleText').textContent = text;
   b.classList.toggle('story', story); b.classList.toggle('muted', muted);
   b.classList.toggle('centered', story && row == null);
