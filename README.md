@@ -2,7 +2,7 @@
 
 A daily five-letter word game. You get six tries; green means the right letter in the right spot, yellow means the right letter in the wrong spot, gray means the letter is not in the word.
 
-Every guess is scored by the PeerBelly network instead of by the page itself. Three nodes score each guess, sign their answers, and a coordinator keeps the majority result. Nodes that disagree get strikes and are quarantined.
+Belly's reactions, clues and word story run as real jobs on the live PeerBelly Alpha network. Guess scoring is not on the network yet: the page scores guesses itself and shows a simulated node check (marked `sim` in the terminal) of how it will work. Three nodes check each guess and sign their results, the coordinator accepts the result that at least two nodes agree on, and a node that returns a different result gets a strike. After two strikes a node stops receiving new work. Every third job includes a canary check, a test with a known answer that helps verify the nodes are working correctly.
 
 The game is one static file, `index.html`, with no build step.
 
