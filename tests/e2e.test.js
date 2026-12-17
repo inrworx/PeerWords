@@ -94,6 +94,19 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   const played = await page.textContent('#stPlayed');
   ok('reload does not double count stats', played === '1', played);
 
+  // ---- Reset game after a finished game
+  {
+    const before = await page.textContent('#stPlayed');
+    ok('Reset game button exists and is enabled after the game is over', await page.isEnabled('#resetGameBtn'));
+    await page.click('#resetGameBtn');
+    const st = await page.evaluate(() => ({ g: S.guesses.length, status: S.status, hint: S.hint, res: document.querySelector('#result').hidden, same: S.answer === DAILY_ANSWER, filled: document.querySelectorAll('.tile[data-state]').length }));
+    ok('reset gives a fresh board on the same daily word', st.g === 0 && st.status === 'playing' && !st.hint && st.res && st.same && st.filled === 0, JSON.stringify(st));
+    await page.keyboard.type('crane'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => S.guesses.length === 1 && !S.busy, null, { timeout: 8000 });
+    ok('can play again after reset', await page.evaluate(() => S.guesses.length === 1));
+    ok('reset replay is not counted in stats', (await page.textContent('#stPlayed')) === before);
+  }
+
   // ---- tamper detection on practice games (reduced motion to go fast)
   await page.click('#modeBtn');
   ok('practice mode starts', /Practice/.test(await page.textContent('#puzzleLabel')));

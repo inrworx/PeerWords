@@ -278,6 +278,7 @@
       <div class="actions">
         <button id="hintBtn" class="btn gold" type="button">Ask Belly for a hint</button>
         <button id="modeBtn" class="btn" type="button">Practice word</button>
+        <button id="resetGameBtn" class="btn" type="button">Reset game</button>
       </div>
       <div id="humanCheck" class="human-check"></div>
       <dl class="stats" aria-label="Your stats">
@@ -817,7 +818,7 @@ $('#bubble').addEventListener('click', () => {
 
 function saveDaily() {
   if (S.mode !== 'daily') return;
-  store('bw:daily', { key: TODAY_KEY, guesses: S.guesses, status: S.status, hint: S.hint, story: S.story, storyClosed: !!S.storyClosed });
+  store('bw:daily', { key: TODAY_KEY, guesses: S.guesses, status: S.status, hint: S.hint, story: S.story, storyClosed: !!S.storyClosed, replay: !!S.replay });
 }
 function loadStats() { return store('bw:stats') || { played: 0, wins: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0], lastWin: '' }; }
 function renderStats() {
@@ -828,7 +829,7 @@ function renderStats() {
   $('#stBest').textContent = s.best;
 }
 function finish(live) {
-  if (live && S.mode === 'daily') {
+  if (live && S.mode === 'daily' && !S.replay) {   // a reset replay is for testing and is not counted
     const s = loadStats(); s.played++;
     if (S.status === 'won') {
       s.wins++; s.dist[S.guesses.length - 1]++;
@@ -896,6 +897,7 @@ function setButtons() {
   hb.textContent = S.hint ? 'Hint used' : 'Ask Belly for a hint';
   $('#modeBtn').textContent = S.mode === 'daily' ? 'Practice word' : "Back to today's puzzle";
   $('#modeBtn').disabled = S.busy;
+  $('#resetGameBtn').disabled = S.busy;
   $('#puzzleLabel').textContent = S.mode === 'daily' ? `Daily #${DAY_NUM + 1} · ${TODAY_KEY}` : 'Practice · not counted in stats';
 }
 function renderHint() {
@@ -938,6 +940,23 @@ $('#modeBtn').addEventListener('click', () => {
   } else startDaily();
 });
 
+// Reset game: start over at any time, even after finishing, so you can keep playing and testing.
+// Daily: same word, cleared board and hint, saved progress replaced, stats not counted again.
+// Practice: a new random word.
+$('#resetGameBtn').addEventListener('click', () => {
+  if (S.busy) return;
+  if (S.mode === 'daily') {
+    const st = freshState(DAILY_ANSWER, 'daily');
+    st.replay = true; st.roundId = `daily-${DAY_NUM + 1}-replay-${bellyId().slice(0, 6)}`;
+    store('bw:daily', null);
+    start(st); saveDaily();
+  } else {
+    let w; do { w = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]; } while (w === S.answer);
+    start(freshState(w, 'practice'));
+  }
+  say('Game reset');
+});
+
 function start(state) {
   S = state; buildBoard(); buildKeys(); say(''); hideBubble();
   $('#result').hidden = true; renderHint(); setButtons();
@@ -953,6 +972,7 @@ function startDaily() {
     S.hint = p.hint || null;
     S.story = typeof p.story === 'string' ? p.story : null;
     S.storyClosed = !!p.storyClosed;
+    if (p.replay) S.replay = true;
     if (S.hint) delete S.hint.clueLoading; // a reload mid-request: that clue is gone
     S.status = S.patterns.includes('GGGGG') ? 'won' : S.guesses.length >= 6 ? 'lost' : 'playing';
     renderHint();
