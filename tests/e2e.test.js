@@ -18,21 +18,22 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   await page.goto(FILE);
   await page.waitForSelector('.tile');
 
-  const info = await page.evaluate(() => ({ answer: DAILY_ANSWER, day: DAY_NUM, tiles: document.querySelectorAll('.tile').length, keys: document.querySelectorAll('.key').length, nodes: document.querySelectorAll('.node').length, logo: !!document.querySelector('.logo img') && document.querySelector('.logo img').naturalWidth }));
+  const info = await page.evaluate(() => ({ answer: DAILY_ANSWER, day: DAY_NUM, tiles: document.querySelectorAll('.tile').length, keys: document.querySelectorAll('.key').length, logo: !!document.querySelector('.logo img') && document.querySelector('.logo img').naturalWidth }));
   console.log('page info', JSON.stringify(info));
   ok('board has 30 tiles', info.tiles === 30);
   ok('keyboard has 28 keys', info.keys === 28, String(info.keys));
-  ok('6 nodes rendered', info.nodes === 6);
-  ok('network panel folded by default on desktop', await page.isHidden('#nodes'));
+  ok('terminal is black', await page.$eval('#term', e => getComputedStyle(e).backgroundColor) === 'rgb(0, 0, 0)');
+  ok('only Reset Terminal is left under the terminal', !(await page.$('#corruptBtn')) && !(await page.$('#demoBtn')) && !!(await page.$('#resetBtn')));
+  ok('network panel folded by default on desktop', await page.isHidden('#term'));
   const centered = await page.evaluate(() => { const g = document.querySelector('.game').getBoundingClientRect(); return Math.abs((g.left + g.right) / 2 - innerWidth / 2) < 30; });
   ok('game centered while the panel is folded', centered);
   const topAligned = await page.evaluate(() => { const l = document.querySelector('.logo img').getBoundingClientRect(), b = document.getElementById('board').getBoundingClientRect(); return Math.abs((l.left + l.right) / 2 - (b.left + b.right) / 2) < 12; });
   ok('logo lined up over the board while folded', topAligned);
   ok('no Hide button while folded', await page.isHidden('#netHide'));
   await page.click('#netToggle');
-  ok('desktop header opens the panel', await page.isVisible('#nodes') && await page.isVisible('#netHide'));
+  ok('desktop header opens the panel', await page.isVisible('#term') && await page.isVisible('#netHide'));
   await page.click('#netHide');
-  ok('Hide button folds the panel', await page.isHidden('#nodes'));
+  ok('Hide button folds the panel', await page.isHidden('#term'));
   await page.click('#netToggle');
   ok('logo image decodes', info.logo > 0, String(info.logo));
 
@@ -54,11 +55,19 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   const row0 = await page.evaluate(() => [...document.querySelectorAll('.row')[0].querySelectorAll('.tile')].map(t => t.dataset.state).join(''));
   const expected = await page.evaluate(g => scoreGuess(g, DAILY_ANSWER).join(''), guess);
   ok('row 1 tiles match scoring', row0 === expected, `${guess} -> ${row0} (expected ${expected})`);
-  const ledger1 = await page.$$eval('#ledger .entry', es => es.map(e => e.innerText.replace(/\n/g, ' | ')));
-  console.log('ledger after 1 guess:', ledger1.slice(0, 2));
-  ok('ledger logged a signed score job', ledger1.some(t => /score/.test(t) && /sig [0-9a-f]{8}/.test(t) && /3\/3 agree/.test(t)));
-  const jobs = await page.$$eval('.node .nmeta span:not(.badge)', es => es.map(e => e.textContent).filter(t => /jobs/.test(t)).map(t => parseInt(t)));
-  ok('exactly 3 nodes did a job', jobs.filter(n => n === 1).length === 3 && jobs.reduce((a, b) => a + b, 0) === 3, JSON.stringify(jobs));
+  await page.evaluate(() => {
+    const jid = 'job_' + 'a1'.repeat(20), rid = 'req_' + 'b2'.repeat(20), tok = 'pbgs.' + 'c3'.repeat(20);
+    termLog('cmd', '$ GET gapi.example/v1/jobs/' + jid);
+    termJson('  response', { jobId: jid, requestId: rid, token: tok, sessionId: 'ses_' + 'd4'.repeat(20), answer: 'crane' });
+  });
+  const tt = await page.textContent('#term');
+  ok('terminal shows jobId and requestId, also in the jobs path', tt.includes('"jobId": "job_' + 'a1'.repeat(20) + '"') && tt.includes('"requestId": "req_' + 'b2'.repeat(20) + '"') && tt.includes('/v1/jobs/job_' + 'a1'.repeat(20)));
+  ok('terminal still hides token, session and answer', !tt.includes('c3c3c3') && !tt.includes('d4d4d4') && !tt.includes('crane"'), tt.slice(-300));
+  const term1 = await page.textContent('#term');
+  ok('no audit ledger on the page', !(await page.$('#ledger')) && !/Audit ledger/.test(await page.textContent('body')));
+  ok('terminal logged a signed quorum on the score job', /quorum 3\/3 agree · signed [0-9a-f]{8}/.test(term1), term1.slice(-200));
+  const simLines = await page.$$eval('#term .t-dim, #term .t-cmd, #term .t-ok, #term .t-info, #term .t-warn, #term .t-bad', es => es.map(e => e.textContent).filter(t => /sim/.test(t)));
+  ok('terminal logged the simulated quorum job', simLines.length > 0, JSON.stringify(simLines.slice(0, 3)));
   await page.waitForFunction(() => !S.busy, null, { timeout: 8000 });
   const keyStates = await page.$$eval('.key[data-state]', ks => ks.length);
   ok('keyboard colored after guess', keyStates > 0, String(keyStates));
@@ -93,10 +102,23 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   const played = await page.textContent('#stPlayed');
   ok('reload does not double count stats', played === '1', played);
 
+  // ---- Reset game after a finished game
+  {
+    const before = await page.textContent('#stPlayed');
+    ok('Reset game button exists and is enabled after the game is over', await page.isEnabled('#resetGameBtn'));
+    await page.click('#resetGameBtn');
+    const st = await page.evaluate(() => ({ g: S.guesses.length, status: S.status, hint: S.hint, res: document.querySelector('#result').hidden, same: S.answer === DAILY_ANSWER, filled: document.querySelectorAll('.tile[data-state]').length }));
+    ok('reset gives a fresh board on the same daily word', st.g === 0 && st.status === 'playing' && !st.hint && st.res && st.same && st.filled === 0, JSON.stringify(st));
+    await page.keyboard.type('crane'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => S.guesses.length === 1 && !S.busy, null, { timeout: 8000 });
+    ok('can play again after reset', await page.evaluate(() => S.guesses.length === 1));
+    ok('reset replay is not counted in stats', (await page.textContent('#stPlayed')) === before);
+  }
+
   // ---- tamper detection on practice games (reduced motion to go fast)
   await page.click('#modeBtn');
   ok('practice mode starts', /Practice/.test(await page.textContent('#puzzleLabel')));
-  await page.click('#corruptBtn');
+  await page.evaluate(() => { const n = NET.nodes.find(x => x.status !== 'quarantined' && !x.rogue); n.rogue = true; });
   const words = await page.evaluate(() => [...VALID].filter(w => w !== S.answer).slice(0, 40));
   let sawMismatch = false, sawQuarantine = false;
   for (let i = 0; i < 12 && !sawQuarantine; i++) {
@@ -104,18 +126,17 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
     const w = words[i * 3 % words.length];
     await page.keyboard.type(w); await page.keyboard.press('Enter');
     await page.waitForFunction(n => S.guesses.length >= n && !S.busy, (await page.evaluate(() => S.guesses.length)) + 1, { timeout: 12000 }).catch(() => {});
-    const texts = await page.$$eval('#ledger .entry', es => es.map(e => e.innerText));
-    sawMismatch = texts.some(t => /mismatch/.test(t));
-    sawQuarantine = (await page.$$('.node[data-status="quarantined"]')).length > 0;
+    sawMismatch = /mismatch/.test(await page.textContent('#term'));
+    sawQuarantine = await page.evaluate(() => NET.nodes.some(n => n.status === 'quarantined'));
   }
-  const ledger2 = await page.$$eval('#ledger .entry', es => es.slice(0, 6).map(e => e.innerText.replace(/\n/g, ' | ')));
-  console.log('ledger tail:', ledger2);
+  console.log('terminal tail:', (await page.textContent('#term')).trim().split('\n').slice(-6));
   ok('rogue node flagged by quorum', sawMismatch);
   ok('rogue node quarantined after 2 strikes', sawQuarantine);
   const guessesStillScored = await page.evaluate(() => S.patterns.every((p, i) => p === scoreGuess(S.guesses[i], S.answer).join('')));
   ok('every pattern shown is the honest one despite the liar', guessesStillScored);
   await page.click('#resetBtn');
-  ok('reset restores 6 healthy nodes', (await page.$$('.node[data-status="quarantined"]')).length === 0);
+  ok('reset restores 6 healthy nodes', await page.evaluate(() => NET.nodes.length === 6 && NET.nodes.every(n => n.status !== 'quarantined' && !n.rogue)));
+  ok('reset clears the terminal and shows the waiting message', (await page.textContent('#term')).trim() === 'Waiting for an API call. Every call shows here as it happens.');
   await page.screenshot({ path: path.join(OUT, 'shot-light-network.png'), fullPage: true });
   ok('no script errors (desktop light)', errors.length === 0, errors.join(' || '));
   await ctx.close();
@@ -132,9 +153,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('network panel folded by default on a phone', (await page.isHidden('#netBody')) && (await page.getAttribute('#netToggle', 'aria-expanded')) === 'false');
   ok('quorum pill still shown when folded', await page.isVisible('#quorum'));
   await page.click('#netToggle');
-  ok('tapping the header opens the panel', await page.isVisible('#nodes'));
+  ok('tapping the header opens the panel', await page.isVisible('#term'));
   await page.reload(); await page.waitForSelector('.tile');
-  ok('panel choice remembered', await page.isVisible('#nodes'));
+  ok('panel choice remembered', await page.isVisible('#term'));
   await page.click('#netToggle');
   await page.screenshot({ path: path.join(OUT, 'shot-dark-phone.png'), fullPage: true });
   ok('no script errors (phone dark)', errs2.length === 0, errs2.join(' || '));
@@ -263,7 +284,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
     ok('story asked for once the round ends', !!story && story.input.answer === ans && story.input.solved === true && story.input.guesses === 3, JSON.stringify(story && story.input));
     ok('no reaction for the winning guess', seen.jobs.filter(j => j.taskType === 'words.react_guess').length === 2);
     ok('story shown in the bubble once the round ends', (await pg.textContent('#bubbleText')).includes('fun fact'));
-    ok('story bubble is headed Belly Fun Fact:', (await pg.textContent('#bubbleLabel')) === 'Belly Fun Fact:');
+    ok('story bubble is headed Fun Fact', (await pg.textContent('#bubbleLabel')) === 'Fun Fact');
     await pg.screenshot({ path: path.join(OUT, 'shot-story.png'), fullPage: true });
     const before = seen.jobs.length;
     await pg.reload(); await pg.waitForSelector('.tile');

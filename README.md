@@ -2,7 +2,7 @@
 
 A daily five-letter word game. You get six tries; green means the right letter in the right spot, yellow means the right letter in the wrong spot, gray means the letter is not in the word.
 
-Every guess is scored by the PeerBelly network instead of by the page itself. Three nodes score each guess, sign their answers, and a coordinator keeps the majority result. Nodes that disagree get strikes and are quarantined.
+Belly's reactions, clues and word story run as real jobs on the live PeerBelly Alpha network. Guess scoring is not on the network yet: the page scores guesses itself and the terminal also shows a simulated node check (marked `sim`).
 
 The game is one static file, `index.html`, with no build step.
 
@@ -22,9 +22,9 @@ npm run serve     # http://localhost:8080
 4. The coordinator keeps the pattern that at least two nodes agree on. If the first three all differ, it asks a fourth node as a tiebreaker. If there is still no majority, it scores locally and logs the result as unsigned.
 5. Any node whose pattern lost the vote gets a strike. Two strikes quarantines the node.
 6. Every third job also sends a canary (a job with a known answer) to a spare node. A wrong canary answer is a strike.
-7. Everything is written to the audit ledger beside the board.
+7. Every call and every quorum result is written to the terminal in the network panel.
 
-Hints ("Ask Belly for a hint") go through the same quorum.
+Hints ("Ask PeerBelly for a hint") go through the same quorum.
 
 ## Belly on the PeerBelly network
 
@@ -46,11 +46,15 @@ The base URL is `https://gapi.peerbelly.com` (the games API on its own server, n
 
 This follows the node enforcement idea in the PeerBelly blueprint: quorum agreement, canary jobs, strikes, and quarantine.
 
+## API terminal
+
+The PeerBelly Terminal panel shows a terminal in place of the node list. It logs every call as it happens: the real Belly Game API calls to `gapi.peerbelly.com` (method, path, status, timing, and the request and response JSON), and the simulated quorum jobs from the in-page nodes, marked `sim`. Job and request IDs are shown. Tokens, keys, the session ID and the answer word are shown as `[hidden]`. "Reset Terminal" also resets the simulated nodes and clears the terminal.
+
 ## What is simulated
 
 The network panel folds away by tapping its title or its Hide button, so the board has the screen; folded, the logo and board line up in one centered column. It starts folded on every screen size, with the game centered, and the page remembers your choice once you open it.
 
-The six scoring nodes run inside the page; only Belly's clue, reactions and word story contact a PeerBelly server. "Corrupt a node" makes one simulated node return tampered results so you can watch the quorum catch it.
+The six scoring nodes run inside the page; only Belly's clue, reactions and word story contact a PeerBelly server.
 
 The single place to replace with the real network is `dispatch()` in `index.html`. It needs to return `{ value, agree, total, degraded }` for a job `{ type: 'score' | 'hint', ... }`. The page does not yet define a wire format for the real network. The signatures are placeholders (FNV hash), not real cryptographic signatures.
 
