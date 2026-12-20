@@ -1,0 +1,55 @@
+name: Web build
+
+# Same shape as PeerBelly's Web build: check the page on every PR and on main,
+# then publish to the PB Gaming server when main moves.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install and test
+        run: |
+          npm ci
+          npm run test:core
+
+  web-deploy:
+    needs: web-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.GAMING_SSH_KEY != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish to /var/www/games/words
+        env:
+          GAMING_HOST: ${{ secrets.GAMING_HOST }}
+          GAMING_USER: ${{ secrets.GAMING_USER }}
+          GAMING_SSH_KEY: ${{ secrets.GAMING_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$GAMING_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$GAMING_HOST" >> ~/.ssh/known_hosts
+          rsync -az --delete \
+            --exclude '.git' --exclude '.github' --exclude '.gitignore' \
+            --exclude 'deploy' --exclude 'README.md' --exclude 'tests' \
+            --exclude 'package.json' --exclude 'package-lock.json' --exclude 'node_modules' \
+            ./ "$GAMING_USER@$GAMING_HOST:/var/www/games/words/"

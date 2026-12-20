@@ -75,6 +75,14 @@ sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 Later releases: `~/peerwords/deploy/deploy-words.sh`.
 
+GitHub Actions runs **Web build** on pull requests and on `main` (`npm run test:core`). A push to `main` also rsyncs the page to `/var/www/games/words` when these repository secrets are set:
+
+| Secret | |
+|---|---|
+| `GAMING_HOST` | PB Gaming server that serves `games.peerbelly.com` |
+| `GAMING_USER` | SSH user that can write `/var/www/games/words` |
+| `GAMING_SSH_KEY` | Private key for that user |
+
 ## Word lists
 
 The answer list (643 words) and the extra accepted guesses (about 1,700 words in total) are written into `index.html`. Some real words will be rejected, and plurals are mostly missing. The daily word comes from a fixed shuffle of the answer list indexed by the day number since 2026-01-01.
