@@ -31,7 +31,7 @@ jobs:
 
   web-deploy:
     needs: web-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.GAMING_SSH_KEY != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,11 +39,15 @@ jobs:
 
       - name: Publish to /var/www/games/words
         env:
-          GAMING_HOST: ${{ secrets.GAMING_HOST }}
+          GAMING_HOST: games.peerbelly.com
           GAMING_USER: ${{ secrets.GAMING_USER }}
           GAMING_SSH_KEY: ${{ secrets.GAMING_SSH_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${GAMING_USER}" ] || [ -z "${GAMING_SSH_KEY}" ]; then
+            echo "Set repo secrets GAMING_USER and GAMING_SSH_KEY, then re-run this job."
+            exit 1
+          fi
           mkdir -p ~/.ssh
           printf '%s\n' "$GAMING_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519

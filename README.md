@@ -75,13 +75,14 @@ sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 Later releases: `~/peerwords/deploy/deploy-words.sh`.
 
-GitHub Actions runs **Web build** on pull requests and on `main` (`npm run test:core`). A push to `main` also rsyncs the page to `/var/www/games/words` when these repository secrets are set:
+GitHub Actions runs **Web build** on pull requests and on `main` (`npm run test:core`). A push to `main` also rsyncs the page to `/var/www/games/words` on `games.peerbelly.com` (`64.177.47.132`) when these repository secrets are set:
 
 | Secret | |
 |---|---|
-| `GAMING_HOST` | PB Gaming server that serves `games.peerbelly.com` |
 | `GAMING_USER` | SSH user that can write `/var/www/games/words` |
 | `GAMING_SSH_KEY` | Private key for that user |
+
+Port 22 on that host has to accept GitHub Actions, and the matching public key has to be in that user's `authorized_keys`. Until then, publish from the box with `~/peerwords/deploy/deploy-words.sh`.
 
 ## Word lists
 
