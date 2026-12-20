@@ -73,7 +73,17 @@ If `/words` is not in `/etc/caddy/Caddyfile` yet, add the block from `deploy/Cad
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
-Later releases: `~/peerwords/deploy/deploy-words.sh`.
+From the same Windows box that ships the website:
+
+```powershell
+cd C:\Users\krist\dev\PeerWords   # or wherever the clone lives
+git pull origin main
+powershell -ExecutionPolicy Bypass -File .\ship-alpha.ps1
+```
+
+That scp's `index.html`, `favicon.ico`, and `assets/` to `root@64.177.47.132:/var/www/games/words/`.
+
+On the games VM itself: `~/peerwords/deploy/deploy-words.sh`.
 
 GitHub Actions runs **Web build** on pull requests and on `main` (`npm run test:core`). A push to `main` also rsyncs the page to `/var/www/games/words` on `games.peerbelly.com` (`64.177.47.132`) when these repository secrets are set:
 
